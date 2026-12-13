@@ -14,6 +14,9 @@ from PIL import Image, ImageOps, ImageSequence
 SCREEN = (240, 135)  # piksele ekranu RT82
 SLOTS = 3  # tyle miejsc na obrazki pokazuja przechwycenia z narzedzia producenta
 EXTENSIONS = (".gif", ".png", ".jpg", ".jpeg")
+# Pillow rozpoznaje format po zawartosci, nie po rozszerzeniu. Bez tej listy plik PostScript nazwany
+# "cos.gif" trafilby do zewnetrznego programu Ghostscript. Uzywaj jej w kazdym Image.open.
+FORMATS = ("GIF", "PNG", "JPEG")
 PREVIEW_FRAMES = 200  # dluzsze animacje w podgladzie ucinamy
 
 
@@ -41,7 +44,7 @@ class Library:
         if source.suffix.lower() not in EXTENSIONS:
             raise GifError(f"{source.name}: obsługuję tylko GIF, PNG i JPG.")
         try:
-            with Image.open(source) as image:
+            with Image.open(source, formats=FORMATS) as image:
                 for frame in ImageSequence.Iterator(image):
                     frame.load()  # uszkodzony plik ma odpasc tutaj, nie przy wysylaniu
             data = source.read_bytes()
@@ -59,7 +62,7 @@ class Library:
         return name
 
     def describe(self, name):
-        with Image.open(self.path(name)) as image:
+        with Image.open(self.path(name), formats=FORMATS) as image:
             width, height = image.size
             count = getattr(image, "n_frames", 1)
         size = max(1, round(self.path(name).stat().st_size / 1024))
@@ -83,13 +86,13 @@ class Library:
         temporary.replace(self.sets_file)
 
 
-def frames(path, fill=False):
+def frames(path, fill=False, formats=FORMATS):
     """Klatki przyciete do ekranu: [(obrazek 240x135, czas w ms), ...].
 
     fill=False: caly obraz z czarnymi pasami; fill=True: wypelnia ekran i przycina boki.
     """
     result = []
-    with Image.open(path) as image:
+    with Image.open(path, formats=formats) as image:
         for frame in ImageSequence.Iterator(image):
             rgba = frame.convert("RGBA")
             flat = Image.new("RGBA", rgba.size, "black")

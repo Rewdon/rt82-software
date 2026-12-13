@@ -678,7 +678,7 @@ class KlipyTab(Tab):
     def thumbnail(self, url):
         """Pierwsza klatka jako maly obrazek; None, gdy tego jednego nie da sie pobrac."""
         try:
-            with Image.open(io.BytesIO(self.get(url))) as image:
+            with Image.open(io.BytesIO(self.get(url)), formats=("GIF",)) as image:
                 return ImageOps.pad(image.convert("RGB"), self.thumb_size, color="black")
         except (klipy.KlipyError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
             return None
@@ -728,7 +728,7 @@ class KlipyTab(Tab):
         if not self.data:
             return
         try:
-            self.player.play(gifs.frames(io.BytesIO(self.data), self.fill.get()))
+            self.player.play(gifs.frames(io.BytesIO(self.data), self.fill.get(), formats=("GIF",)))
         except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
             self.picked.set("Nie udało się pokazać tego GIF-a.")
 

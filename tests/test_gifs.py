@@ -56,6 +56,20 @@ class LibraryTest(TemporaryFolder):
                 self.library.add(path)
         self.assertEqual(self.library.names(), [])
 
+    def test_disguised_postscript_never_reaches_ghostscript(self):
+        disguised = self.folder / "zrodlo" / "obrazek.gif"
+        disguised.write_bytes(b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n%%EndComments\nshowpage\n%%EOF\n")
+        with mock.patch("PIL.EpsImagePlugin.Ghostscript") as ghostscript:
+            with self.assertRaises(gifs.GifError):
+                self.library.add(disguised)
+            self.library.folder.mkdir(exist_ok=True)
+            shutil.copy(disguised, self.library.path("obrazek.gif"))  # plik wrzucony recznie do folderu
+            for read in (lambda: gifs.frames(self.library.path("obrazek.gif")),
+                         lambda: self.library.describe("obrazek.gif")):
+                with self.assertRaises(OSError):
+                    read()
+        ghostscript.assert_not_called()
+
     def test_frames_are_fitted_to_screen(self):
         whole = gifs.frames(self.source)
         self.assertEqual((len(whole), whole[0][0].size, whole[0][1]), (3, (240, 135), 90))

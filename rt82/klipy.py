@@ -48,15 +48,31 @@ def save_key(file, key):
     return settings
 
 
-def http_get(url):
-    """Pobiera z https://*.klipy.com. Inne adresy odrzuca."""
+def check_address(url):
+    """Przepuszcza tylko https://*.klipy.com."""
     parts = urllib.parse.urlsplit(url)
     host = parts.hostname or ""
     if parts.scheme != "https" or not (host == "klipy.com" or host.endswith(".klipy.com")):
         raise KlipyError("Odpowiedź wskazuje adres spoza KLIPY, pomijam.")
+
+
+class OnlyKlipyRedirects(urllib.request.HTTPRedirectHandler):
+    """Przekierowanie tez musi prowadzic do KLIPY, inaczej urllib poszedlby za nim wszedzie."""
+
+    def redirect_request(self, request, fp, code, message, headers, new_url):
+        check_address(new_url)
+        return super().redirect_request(request, fp, code, message, headers, new_url)
+
+
+OPENER = urllib.request.build_opener(OnlyKlipyRedirects)
+
+
+def http_get(url):
+    """Pobiera z https://*.klipy.com. Inne adresy, takze po przekierowaniu, odrzuca."""
+    check_address(url)
     request = urllib.request.Request(url, headers={"User-Agent": "RT82Software/1.0"})
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:
+        with OPENER.open(request, timeout=10) as response:
             data = response.read(MAX_BYTES + 1)
     except urllib.error.HTTPError as error:
         if error.code == 429:

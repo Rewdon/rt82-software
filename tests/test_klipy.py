@@ -5,6 +5,7 @@ import tempfile
 import tkinter as tk
 import unittest
 import urllib.error
+import urllib.request
 from pathlib import Path
 from unittest import mock
 
@@ -66,15 +67,25 @@ class SearchTest(unittest.TestCase):
     def test_only_klipy_addresses(self):
         for url in ("http://static.klipy.com/a.gif", "https://zly-klipy.com/a.gif",
                     "https://klipy.com.example.org/a.gif", "file:///C:/a.gif"):
-            with mock.patch("urllib.request.urlopen") as network, self.assertRaises(klipy.KlipyError):
+            with mock.patch.object(klipy.OPENER, "open") as network, self.assertRaises(klipy.KlipyError):
                 klipy.http_get(url)
             network.assert_not_called()
+
+    def test_redirect_outside_klipy_is_refused(self):
+        handler = klipy.OnlyKlipyRedirects()
+        request = urllib.request.Request("https://static.klipy.com/a.gif")
+        for target in ("https://example.org/a.gif", "http://static.klipy.com/a.gif", "http://127.0.0.1/"):
+            with self.assertRaises(klipy.KlipyError):
+                handler.redirect_request(request, None, 302, "Found", {}, target)
+        allowed = handler.redirect_request(request, None, 302, "Found", {}, "https://static1.klipy.com/a.gif")
+        self.assertEqual(allowed.full_url, "https://static1.klipy.com/a.gif")
+        self.assertTrue(any(isinstance(h, klipy.OnlyKlipyRedirects) for h in klipy.OPENER.handlers))
 
     def test_error_message_does_not_contain_key(self):
         url = "https://api.klipy.com/api/v1/tajny-klucz/gifs/search?q=a"
         for code in (401, 429):
             error = urllib.error.HTTPError(url, code, "x", {}, None)
-            with mock.patch("urllib.request.urlopen", side_effect=error):
+            with mock.patch.object(klipy.OPENER, "open", side_effect=error):
                 with self.assertRaises(klipy.KlipyError) as caught:
                     klipy.http_get(url)
             self.assertNotIn("tajny", str(caught.exception))
