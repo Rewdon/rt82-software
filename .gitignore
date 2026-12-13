@@ -1,0 +1,14 @@
+.env*
+*.pem
+*.key
+node_modules/
+dist/
+__pycache__/
+.venv/
+build/
+*.spec
+# instrukcja producenta: cudzy material, nie do publikacji
+źródła/
+# notatki robocze i kopia ukladu z prywatnej klawiatury
+CLAUDE.md
+docs/uklad-pierwotny.json
